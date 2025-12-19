@@ -1,0 +1,399 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         Int        @id @default(autoincrement())
+  fullName   String
+  username   String     @unique
+  email      String     @unique
+  password   String
+  bankAccount String?
+bankName    String?
+  role       Role       @default(USER)
+  phone      String?    @unique
+  avatar     String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  isActive   Boolean    @default(true)
+  
+  notifications   Notification[]
+  sessions        Session[]
+  forgotPasswords ForgotPassword[]
+  bookings        Booking[]
+ 
+  payments        Payment[]
+  loyaltyPoints   LoyaltyPoint[]
+  chatMessages    ChatMessage[]
+  ChatSession     ChatSession[]
+  reviews         Review[]      
+  userCoupons UserCoupon[]
+
+}
+
+model Review {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  movieId    Int
+  rating     Int       @default(0) // 1–5 sao
+  comment    String?   // Bình luận của user
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie      Movie     @relation(fields: [movieId], references: [movieId], onDelete: Cascade)
+
+  @@unique([userId, movieId]) // Mỗi user chỉ review 1 lần / phim
+}
+
+model ForgotPassword {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id])
+  otp          String
+  token        String   @unique @default(uuid())
+  isActive     Boolean  @default(true)
+  attemptCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  expiredAt    DateTime
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  deviceId  String?
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  loginAt   DateTime @default(now())
+  expiredAt DateTime
+  isExpired Boolean  @default(false)
+}
+
+enum Role {
+  USER
+  STAFF
+  ADMIN
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+   message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Cinema {
+  cinemaId Int    @id @default(autoincrement())
+  name     String
+  phone    String?
+  address  String?
+  isActive Boolean @default(true)
+  rooms Room[]
+}
+
+model Room {
+  roomId   Int    @id @default(autoincrement())
+  cinemaId Int
+  name     String
+  capacity Int
+  isActive Boolean @default(true)
+
+  cinema    Cinema    @relation(fields: [cinemaId], references: [cinemaId], onDelete: Cascade)
+  seats     Seat[]
+  showtimes Showtime[]
+}
+
+model Seat {
+  seatId     Int    @id @default(autoincrement())
+  roomId     Int
+  seatType   SeatType
+  row        String?
+  seatNumber Int
+  isActive   Boolean @default(true)
+
+  room        Room        @relation(fields: [roomId], references: [roomId], onDelete: Cascade)
+  bookedSeats BookedSeat[]
+}
+
+enum SeatType {
+  A 
+  B 
+  C 
+  D 
+  E 
+  F 
+  G 
+  H
+}
+
+model TicketPrice {
+  id         Int      @id @default(autoincrement())
+  seatType   SeatType
+  dayOfWeek  Int
+  price      Decimal  @db.Decimal(10,2)
+  createdAt  DateTime @default(now())
+}
+
+model Movie {
+  movieId     Int      @id @default(autoincrement())
+  title       String
+  description String?  @db.Text
+  duration    Int
+  releaseDate DateTime?
+  age         String?
+  poster      String?
+  createdAt   DateTime @default(now())
+  actors      String?
+  directors   String?
+  video       String?
+
+  showtimes   Showtime[]
+  genres      MovieGenre[]
+  reviews     Review[]     
+}
+
+model Genre {
+  genreId   Int          @id @default(autoincrement())
+  name      String        @unique
+  movies    MovieGenre[]
+}
+
+model MovieGenre {
+  movieId Int
+  genreId Int
+
+  movie   Movie @relation(fields: [movieId], references: [movieId], onDelete: Cascade)
+  genre   Genre @relation(fields: [genreId], references: [genreId], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+}
+
+model TimeSlot {
+  timeSlotId Int      @id @default(autoincrement())
+  startTime  DateTime
+  duration   Int
+
+  showtimes Showtime[]
+}
+
+model Showtime {
+  showtimeId Int       @id @default(autoincrement())
+  movieId    Int
+  roomId     Int
+  timeSlotId Int
+  showDate   DateTime
+
+  movie      Movie     @relation(fields: [movieId], references: [movieId], onDelete: Cascade)
+  room       Room      @relation(fields: [roomId], references: [roomId], onDelete: Cascade)
+  timeSlot   TimeSlot  @relation(fields: [timeSlotId], references: [timeSlotId], onDelete: Cascade)
+  bookings   Booking[]
+}
+
+model BookedSeat {
+  id          Int      @id @default(autoincrement())
+  bookingId   Int
+  seatId      Int
+  price       Decimal  @db.Decimal(10,2)
+
+  booking     Booking  @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+  seat        Seat     @relation(fields: [seatId], references: [seatId], onDelete: Cascade)
+}
+
+model QRCode {
+  id         Int      @id @default(autoincrement())
+  bookingId  Int      @unique
+  fileName   String?
+  isPrinted  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  booking    Booking  @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+}
+
+model Booking {
+  bookingId       Int       @id @default(autoincrement())
+  userId          Int
+  showtimeId      Int
+  userCouponId    Int?        // coupon mà user dùng
+  totalAmount     Decimal   @db.Decimal(10,2)
+  loyaltyPointsUsed   Int   @default(0)
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  showtime        Showtime  @relation(fields: [showtimeId], references: [showtimeId], onDelete: Cascade)
+  userCoupon      UserCoupon? @relation(fields: [userCouponId], references: [id], onDelete: SetNull) // quan hệ với userCoupon
+  bookedSeats     BookedSeat[]
+  comboOrders     ComboOrder[]
+  payment         Payment?
+  cancelRequest   CancelRequest?  
+  qrCode          QRCode?   
+}
+
+
+model CancelRequest {
+  id         Int       @id @default(autoincrement())
+  bookingId  Int       @unique
+  userReason String?   
+  status     CancelStatus @default(PENDING)
+  adminNote  String?   
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  booking    Booking   @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+}
+
+enum CancelStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Payment {
+  id          Int       @id @default(autoincrement())
+  bookingId   Int       @unique
+  userId      Int
+  amount      Decimal   @db.Decimal(10,2)
+  method      PaymentMethod
+  status      PaymentStatus @default(PENDING)
+  createdAt   DateTime  @default(now())
+
+  booking     Booking   @relation(fields: [bookingId], references: [bookingId], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum PaymentMethod {
+
+  MOMO
+  ZALOPAY
+
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+   REFUNDED
+   PRINTED
+}
+
+model LoyaltyPoint {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique   
+  points    Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Combo {
+  comboId   Int      @id @default(autoincrement())
+  name      String
+  image       String? 
+  price     Decimal  @db.Decimal(10,2)
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orders ComboOrder[]
+}
+
+model ComboOrder {
+  id        Int      @id @default(autoincrement())
+  bookingId Int
+  comboId   Int
+  quantity  Int
+  total     Decimal  @db.Decimal(10,2)
+
+  booking   Booking  @relation(fields: [bookingId], references: [bookingId],onDelete: Cascade)
+  combo     Combo    @relation(fields: [comboId], references: [comboId],onDelete: Cascade)
+}
+//chatwithbot
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  guestId   String?
+  sender    SenderType
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+
+// Phiên chat
+model ChatSession {
+  sessionId   Int                  @id @default(autoincrement())
+  userId      Int?                 // nullable cho guest
+  guestId     String?              // UUID cho guest
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  messages    ChatSessionMessage[]
+  user        User?                @relation(fields: [userId], references: [id])
+}
+
+// Tin nhắn trong session
+model ChatSessionMessage {
+  id        Int          @id @default(autoincrement())
+  sessionId Int
+  sender    SenderType
+  message   String       @db.Text
+  createdAt DateTime     @default(now())
+
+  session   ChatSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+}
+
+enum SenderType {
+  USER
+  GUEST
+  BOT
+  ADMIN
+}
+
+model StaticFAQ {
+  id        Int      @id @default(autoincrement())
+  question  String   @unique
+  answer    String    @db.Text
+  createdAt DateTime @default(now())
+}
+model Coupon {
+  couponId     Int       @id @default(autoincrement())
+  code         String    @unique
+  discountType DiscountType
+  value        Int       // % hoặc số tiền tùy discountType
+  minPrice     Int       @default(0)
+  maxDiscount  Int?      // optional nếu là % thì giới hạn
+  startDate    DateTime
+  endDate      DateTime
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  userCoupons  UserCoupon[]
+ 
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+model UserCoupon {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  couponId   Int
+  isUsed     Boolean  @default(false)
+  receivedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon Coupon @relation(fields: [couponId], references: [couponId], onDelete: Cascade)
+ bookings     Booking[]  // Khi áp vào đơn
+  @@unique([userId, couponId]) // 1 user chỉ nhận 1 coupon loại đó
+}
